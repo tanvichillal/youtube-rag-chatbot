@@ -4,7 +4,7 @@ from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.prompts import PromptTemplate
 
-from utils.ingestion import get_transcript
+from utils.ingestion import get_transcript , extract_video_id
 from utils.text_splitter import split_text
 from utils.embeddings import embed
 from utils.rag_chain import create_prompt , format_docs , create_chain
@@ -19,7 +19,12 @@ llm = ChatGoogleGenerativeAI(
 )
 model = llm
 
-video_id = input("Enter the Video ID : ")  # "J5_-l7WIO_w"  
+url = input("Enter the URL LINK : ")  # "J5_-l7WIO_w"  
+video_id = extract_video_id(url)
+
+if video_id is None:
+  print("Invalid Youtube URL")
+  exit()
 
 language = input("Enter the language of the video : ") # hi - hindi , en - english
 
