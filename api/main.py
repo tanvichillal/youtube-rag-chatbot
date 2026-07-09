@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -16,10 +17,20 @@ load_dotenv()
 
 app = FastAPI()
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 llm = ChatGoogleGenerativeAI(
     model="gemini-2.5-flash",
     temperature=0
 )
+
+vector_store = None
 
 @app.get("/")
 def home():
@@ -40,6 +51,7 @@ class VideoRequest(BaseModel):
 @app.post("/load_video") 
 
 def load_video( req : VideoRequest):
+  print("Loading video...");
   global vector_store
   video_id = extract_video_id(req.url)
 
