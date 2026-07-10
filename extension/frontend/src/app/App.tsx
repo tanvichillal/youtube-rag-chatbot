@@ -3,8 +3,6 @@ import { PROMPTS } from "../lib/prompts";
 
 import {
   Home,
-  History,
-  FileText,
   Settings,
   Send,
   Mic,
@@ -13,19 +11,17 @@ import {
   HelpCircle,
   PenLine,
   AlignLeft,
-  Github,
   ChevronDown,
   Globe,
   Moon,
   Sun,
   Zap,
-  ArrowLeft,
   Link,
   X,
   Loader,
 } from "lucide-react";
 
-type Tab = "home" | "history" | "notes" | "settings";
+type Tab = "home" | "settings";
 
 interface Message {
   id: number;
@@ -46,26 +42,12 @@ interface Theme {
   dark: boolean;
 }
 
-const MOCK_MESSAGES: Message[] = [
-  {
-    id: 1,
-    role: "ai",
-    text: "Hello! I've loaded the transcript for this video. Ask me anything about it — summaries, explanations, key insights, or quiz questions.",
-    time: "2:41 PM",
-  },
-  {
-    id: 2,
-    role: "user",
-    text: "What are the main topics covered in this video?",
-    time: "2:42 PM",
-  },
-  {
-    id: 3,
-    role: "ai",
-    text: "The video covers three core topics:\n\n1. **AI fundamentals** — How large language models work at a high level\n2. **Prompt engineering** — Techniques to get better outputs from AI\n3. **Real-world use cases** — Practical examples across industries like healthcare and finance",
-    time: "2:42 PM",
-  },
-];
+const WELCOME_MESSAGE: Message = {
+  id: 1,
+  role: "ai",
+  text: "Hi! Paste a YouTube URL above and click Load to get started. Once it's loaded, ask me anything about the video.",
+  time: "",
+};
 
 const QUICK_ACTIONS = [
   { label: "Summarize", icon: AlignLeft },
@@ -75,32 +57,9 @@ const QUICK_ACTIONS = [
   { label: "Notes", icon: PenLine },
 ];
 
-const HISTORY_ITEMS = [
-  { id: 1, title: "The Future of Artificial Intelligence", channel: "TED", date: "Today", messages: 6 },
-  { id: 2, title: "React 19 — What's New and How to Upgrade", channel: "Theo — t3.gg", date: "Yesterday", messages: 12 },
-  { id: 3, title: "How to Build Wealth in Your 20s", channel: "Graham Stephan", date: "Jul 5", messages: 4 },
-  { id: 4, title: "Designing with AI: Figma's New Features", channel: "Figma", date: "Jul 3", messages: 9 },
-];
-
-const NOTES = [
-  {
-    id: 1,
-    title: "AI Fundamentals Summary",
-    source: "The Future of Artificial Intelligence",
-    date: "Today",
-    preview: "LLMs work by predicting the next token in a sequence. Training involves massive datasets and RLHF...",
-  },
-  {
-    id: 2,
-    title: "React 19 Key Changes",
-    source: "React 19 — What's New",
-    date: "Yesterday",
-    preview: "Server components are now stable. useFormStatus and useOptimistic are new hooks in the standard library...",
-  },
-];
-
 function renderMarkdown(text: string) {
-  const parts = text.split(/\*\*(.*?)\*\*/g);
+  const safeText = typeof text === "string" ? text : "";
+  const parts = safeText.split(/\*\*(.*?)\*\*/g);
   return parts.map((part, i) =>
     i % 2 === 1 ? (
       <strong key={i} className="font-semibold" style={{ color: "#fff" }}>
@@ -128,7 +87,7 @@ function makeTheme(dark: boolean): Theme {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>("home");
-  const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [inputValue, setInputValue] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [language, setLanguage] = useState("English");
@@ -136,9 +95,31 @@ export default function App() {
   const [showLangDropdown, setShowLangDropdown] = useState(false);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoLoaded, setVideoLoaded] = useState(false);
+  const [backendOnline, setBackendOnline] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const theme = makeTheme(darkTheme);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkBackend() {
+      try {
+        const res = await fetch("http://127.0.0.1:8000/");
+        if (!cancelled) setBackendOnline(res.ok);
+      } catch {
+        if (!cancelled) setBackendOnline(false);
+      }
+    }
+
+    checkBackend();
+    const interval = setInterval(checkBackend, 10000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -225,7 +206,7 @@ function handleQuickAction(label: string) {
     const aiMsg: Message = {
         id: Date.now() + 1,
         role: "ai",
-        text: data.answer,
+        text: typeof data?.answer === "string" ? data.answer : "Sorry, I didn't get a valid response from the server.",
         time: new Date().toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -288,6 +269,7 @@ function handleQuickAction(label: string) {
           {activeTab === "home" && (
             <HomeTab
               messages={messages}
+              setMessages={setMessages}
               isTyping={isTyping}
               loadVideo = {loadVideo}
               inputValue={inputValue}
@@ -301,10 +283,9 @@ function handleQuickAction(label: string) {
               setVideoUrl={setVideoUrl}
               videoLoaded={videoLoaded}
               setVideoLoaded={setVideoLoaded}
+              backendOnline={backendOnline}
             />
           )}
-          {activeTab === "history" && <HistoryTab theme={theme} />}
-          {activeTab === "notes" && <NotesTab theme={theme} />}
           {activeTab === "settings" && (
             <SettingsTab
               language={language}
@@ -314,6 +295,7 @@ function handleQuickAction(label: string) {
               showLangDropdown={showLangDropdown}
               setShowLangDropdown={setShowLangDropdown}
               theme={theme}
+              backendOnline={backendOnline}
             />
           )}
 
@@ -326,10 +308,11 @@ function handleQuickAction(label: string) {
 
 /* ── Home Tab ── */
 function HomeTab({
-  messages, isTyping, loadVideo, inputValue, setInputValue, onSend, onQuickAction,
-  messagesEndRef, inputRef, theme, videoUrl, setVideoUrl, videoLoaded, setVideoLoaded,
+  messages, setMessages, isTyping, loadVideo, inputValue, setInputValue, onSend, onQuickAction,
+  messagesEndRef, inputRef, theme, videoUrl, setVideoUrl, videoLoaded, setVideoLoaded, backendOnline,
 }: {
   messages: Message[];
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   isTyping: boolean;
   inputValue: string;
   setInputValue: (v: string) => void;
@@ -343,6 +326,7 @@ function HomeTab({
   setVideoUrl: (v: string) => void;
   videoLoaded: boolean;
   setVideoLoaded: (v: boolean) => void;
+  backendOnline: boolean;
 }) {
   const [urlInput, setUrlInput] = useState(videoUrl);
   const [loading, setLoading] = useState(false);
@@ -368,6 +352,14 @@ function HomeTab({
 
     setVideoUrl(urlInput);
     setVideoLoaded(true);
+    setMessages([
+      {
+        id: Date.now(),
+        role: "ai",
+        text: "Video loaded! Ask me anything about it — summaries, explanations, key insights, or quiz questions.",
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      },
+    ]);
 
   } catch (err) {
 
@@ -404,11 +396,21 @@ function HomeTab({
             </span>
           </h1>
           <div
-            className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-full"
-            style={{ background: "rgba(124,58,237,0.15)", border: "1px solid rgba(124,58,237,0.3)" }}
+            className="ml-auto flex items-center px-2 py-0.5 rounded-full"
+            style={{
+              background: backendOnline ? "rgba(124,58,237,0.15)" : "rgba(239,68,68,0.12)",
+              border: `1px solid ${backendOnline ? "rgba(124,58,237,0.3)" : "rgba(239,68,68,0.35)"}`,
+            }}
           >
-            <div className="rounded-full" style={{ width: 6, height: 6, background: "#A78BFA", boxShadow: "0 0 4px #7C3AED" }} />
-            <span style={{ fontSize: 11, color: "#A78BFA", fontWeight: 600 }}>Gemini</span>
+            <div
+              className="rounded-full"
+              style={{
+                width: 6,
+                height: 6,
+                background: backendOnline ? "#A78BFA" : "#EF4444",
+                boxShadow: backendOnline ? "0 0 4px #7C3AED" : "0 0 4px #EF4444",
+              }}
+            />
           </div>
         </div>
         <p style={{ fontSize: 13, color: theme.textSecondary, fontWeight: 400, transition: "color 0.35s" }}>
@@ -747,91 +749,10 @@ function TypingIndicator() {
   );
 }
 
-/* ── History Tab ── */
-function HistoryTab({ theme }: { theme: Theme }) {
-  return (
-    <div className="flex flex-col flex-1 overflow-hidden">
-      <header className="flex-shrink-0 px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${theme.borderColor}` }}>
-        <h2 style={{ fontSize: 18, fontWeight: 700, color: theme.textPrimary, transition: "color 0.35s" }}>Chat History</h2>
-        <p style={{ fontSize: 12, color: theme.textMuted, marginTop: 2, transition: "color 0.35s" }}>Your recent video conversations</p>
-      </header>
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5" style={{ scrollbarWidth: "none" }}>
-        {HISTORY_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            className="w-full text-left rounded-2xl p-3 flex gap-3 items-center transition-all duration-200"
-            style={{ background: theme.cardBg, border: `1px solid ${theme.borderColor}`, cursor: "pointer", transition: "background 0.35s, border-color 0.2s" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(124,58,237,0.4)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = theme.borderColor; }}
-          >
-            <div
-              className="flex-shrink-0 flex items-center justify-center rounded-xl"
-              style={{ width: 40, height: 40, background: "rgba(124,58,237,0.15)", border: "1px solid rgba(124,58,237,0.2)" }}
-            >
-              <Sparkles size={16} color="#A78BFA" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p style={{ fontSize: 12.5, fontWeight: 600, color: theme.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", transition: "color 0.35s" }}>
-                {item.title}
-              </p>
-              <p style={{ fontSize: 11, color: theme.textMuted, marginTop: 1, transition: "color 0.35s" }}>{item.channel}</p>
-            </div>
-            <div className="flex-shrink-0 flex flex-col items-end gap-1">
-              <span style={{ fontSize: 10, color: theme.textMuted, transition: "color 0.35s" }}>{item.date}</span>
-              <span className="px-1.5 py-0.5 rounded-full" style={{ background: "rgba(124,58,237,0.15)", fontSize: 10, color: "#A78BFA", fontWeight: 600 }}>
-                {item.messages} msgs
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ── Notes Tab ── */
-function NotesTab({ theme }: { theme: Theme }) {
-  return (
-    <div className="flex flex-col flex-1 overflow-hidden">
-      <header className="flex-shrink-0 px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${theme.borderColor}` }}>
-        <h2 style={{ fontSize: 18, fontWeight: 700, color: theme.textPrimary, transition: "color 0.35s" }}>My Notes</h2>
-        <p style={{ fontSize: 12, color: theme.textMuted, marginTop: 2, transition: "color 0.35s" }}>AI-generated notes from your videos</p>
-      </header>
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3" style={{ scrollbarWidth: "none" }}>
-        {NOTES.map((note) => (
-          <div
-            key={note.id}
-            className="rounded-2xl p-3 transition-all duration-200"
-            style={{ background: theme.cardBg, border: `1px solid ${theme.borderColor}`, cursor: "pointer", transition: "background 0.35s, border-color 0.2s" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = "rgba(124,58,237,0.4)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLDivElement).style.borderColor = theme.borderColor; }}
-          >
-            <div className="flex items-start justify-between gap-2 mb-1.5">
-              <p style={{ fontSize: 13, fontWeight: 600, color: theme.textPrimary, transition: "color 0.35s" }}>{note.title}</p>
-              <span style={{ fontSize: 10, color: theme.textMuted, flexShrink: 0, marginTop: 2, transition: "color 0.35s" }}>{note.date}</span>
-            </div>
-            <p style={{ fontSize: 11, color: "#7C3AED", marginBottom: 6, fontWeight: 500 }}>↳ {note.source}</p>
-            <p style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 1.5, transition: "color 0.35s" }}>{note.preview}</p>
-          </div>
-        ))}
-        <div
-          className="rounded-2xl p-4 flex flex-col items-center justify-center gap-2"
-          style={{ background: "rgba(124,58,237,0.05)", border: "1px dashed rgba(124,58,237,0.2)", minHeight: 80 }}
-        >
-          <PenLine size={18} color={theme.textMuted} />
-          <p style={{ fontSize: 12, color: theme.textMuted, textAlign: "center", transition: "color 0.35s" }}>
-            Ask AI to take notes on any video and they'll appear here.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ── Settings Tab ── */
 function SettingsTab({
   language, setLanguage, darkTheme, setDarkTheme,
-  showLangDropdown, setShowLangDropdown, theme,
+  showLangDropdown, setShowLangDropdown, theme, backendOnline,
 }: {
   language: string;
   setLanguage: (v: string) => void;
@@ -840,6 +761,7 @@ function SettingsTab({
   showLangDropdown: boolean;
   setShowLangDropdown: (v: boolean) => void;
   theme: Theme;
+  backendOnline: boolean;
 }) {
   const langs = ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Chinese"];
 
@@ -863,12 +785,24 @@ function SettingsTab({
             >
               <Zap size={15} color="white" />
             </div>
-            <div className="flex-1">
-              <p style={{ fontSize: 13, fontWeight: 600, color: theme.textPrimary, transition: "color 0.35s" }}>Gemini 1.5 Pro</p>
-              <p style={{ fontSize: 11, color: "#22C55E", fontWeight: 500 }}>Connected</p>
-            </div>
-            <div className="rounded-full px-2 py-1" style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)" }}>
-              <div className="rounded-full" style={{ width: 6, height: 6, background: "#22C55E", boxShadow: "0 0 4px #22C55E", margin: "0 auto" }} />
+            <div className="flex-1" />
+            <div
+              className="rounded-full px-2 py-1"
+              style={{
+                background: backendOnline ? "rgba(124,58,237,0.15)" : "rgba(239,68,68,0.12)",
+                border: `1px solid ${backendOnline ? "rgba(124,58,237,0.3)" : "rgba(239,68,68,0.35)"}`,
+              }}
+            >
+              <div
+                className="rounded-full"
+                style={{
+                  width: 6,
+                  height: 6,
+                  background: backendOnline ? "#A78BFA" : "#EF4444",
+                  boxShadow: backendOnline ? "0 0 4px #7C3AED" : "0 0 4px #EF4444",
+                  margin: "0 auto",
+                }}
+              />
             </div>
           </div>
         </SettingsSection>
@@ -969,24 +903,6 @@ function SettingsTab({
           </div>
         </SettingsSection>
 
-        {/* GitHub */}
-        <SettingsSection label="Developer" theme={theme}>
-          <a
-            href="#"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 w-full transition-all duration-200"
-            style={{ background: theme.cardBg, border: `1px solid ${theme.borderColor}`, textDecoration: "none", transition: "background 0.35s, border-color 0.2s" }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.borderColor = "rgba(124,58,237,0.4)"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.borderColor = theme.borderColor; }}
-          >
-            <Github size={15} color="#A78BFA" />
-            <div className="flex-1">
-              <p style={{ fontSize: 13, color: theme.textPrimary, fontWeight: 500, transition: "color 0.35s" }}>GitHub Repository</p>
-              <p style={{ fontSize: 11, color: theme.textMuted, transition: "color 0.35s" }}>View source · Report issues</p>
-            </div>
-            <ArrowLeft size={13} color={theme.textMuted} style={{ transform: "rotate(180deg)" }} />
-          </a>
-        </SettingsSection>
-
         <div className="flex justify-center pt-1 pb-2">
           <span style={{ fontSize: 11, color: theme.textMuted, transition: "color 0.35s" }}>TubeChat AI v1.0.0 — Built with Gemini</span>
         </div>
@@ -1010,8 +926,6 @@ function SettingsSection({ label, children, theme }: { label: string; children: 
 function BottomNav({ activeTab, setActiveTab, theme }: { activeTab: Tab; setActiveTab: (t: Tab) => void; theme: Theme }) {
   const tabs: { id: Tab; icon: typeof Home; label: string }[] = [
     { id: "home", icon: Home, label: "Home" },
-    { id: "history", icon: History, label: "History" },
-    { id: "notes", icon: FileText, label: "Notes" },
     { id: "settings", icon: Settings, label: "Settings" },
   ];
 

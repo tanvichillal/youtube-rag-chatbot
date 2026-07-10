@@ -12,6 +12,8 @@ from utils.ingestion import extract_video_id, get_transcript
 from utils.text_splitter import split_text
 from utils.embeddings import embed
 from utils.rag_chain import create_chain
+from typing import Optional
+
 
 load_dotenv()
 
@@ -45,8 +47,8 @@ class ChatRequest(BaseModel):
 
 
 class VideoRequest(BaseModel):
-  url : str
-  language : str
+  url: str
+  language: Optional[str] = None
 
 @app.post("/load_video") 
 

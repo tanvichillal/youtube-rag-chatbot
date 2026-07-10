@@ -1,7 +1,7 @@
-from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled
-from urllib.parse import urlparse , parse_qs
+from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
+from urllib.parse import urlparse, parse_qs
 
-def extract_video_id(url) :
+def extract_video_id(url):
   parsed_url = urlparse(url)
   query = parse_qs(parsed_url.query)
   video_id = query.get("v")
@@ -12,14 +12,25 @@ def extract_video_id(url) :
   return None
 
 
-def get_transcript(video_id , text):
-
+def get_transcript(video_id, language=None):
   api = YouTubeTranscriptApi()
 
-  try : 
-    transcript_list = api.fetch(video_id , languages = [text])
-    transcript = " ".join(i.text for i in transcript_list)
-    return transcript
+  try:
+    transcript_list = api.list(video_id)
+
+    if language:
+      try:
+        transcript = transcript_list.find_transcript([language])
+      except NoTranscriptFound:
+        # requested language not available — fall back to whatever exists
+        transcript = next(iter(transcript_list))
+    else:
+      # no language given — auto-detect: just take the first available transcript
+      transcript = next(iter(transcript_list))
+
+    fetched = transcript.fetch()
+    return " ".join(snippet.text for snippet in fetched)
 
   except TranscriptsDisabled:
-    print("Not avaiable") 
+    print("Not available")
+    return None
