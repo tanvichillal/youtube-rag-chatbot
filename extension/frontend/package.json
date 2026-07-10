@@ -4,9 +4,10 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "dev": "vite"
-  },
+  "dev": "vite",
+  "build": "vite build && npm run copy-extension-files",
+  "copy-extension-files": "cp manifest.json dist/ && cp -r icons dist/icons"
+},
   "dependencies": {
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
@@ -87,4 +88,7 @@
       "vite": "6.3.5"
     }
   }
+  
+
 }
+
