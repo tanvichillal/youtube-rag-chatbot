@@ -9,6 +9,5 @@ langchain-text-splitters
 langchain-core
 youtube-transcript-api
 faiss-cpu
-sentence-transformers
-torch
+
  
