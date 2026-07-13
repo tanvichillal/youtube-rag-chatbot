@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+langchain-google-genai
+langchain-community
+langchain-huggingface
+langchain-text-splitters
+langchain-core
+youtube-transcript-api
+faiss-cpu
+sentence-transformers
+torch
+ 
