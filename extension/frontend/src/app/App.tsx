@@ -96,7 +96,7 @@ export default function App() {
   const [videoUrl, setVideoUrl] = useState("");
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [backendOnline, setBackendOnline] = useState(true);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const theme = makeTheme(darkTheme);
 
@@ -122,7 +122,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [messages, isTyping]);
 
 
@@ -237,17 +240,15 @@ function handleQuickAction(label: string) {
 
   return (
     <div
-      className="flex items-center justify-center min-h-screen"
-      style={{ background: theme.outerBg, fontFamily: "'Inter', sans-serif", transition: "background 0.35s" }}
+      className="flex items-center justify-center"
+      style={{ background: theme.outerBg, fontFamily: "'Inter', sans-serif", transition: "background 0.35s", width: "100%", height: "100vh" }}
     >
       <div
         className="relative flex flex-col overflow-hidden"
         style={{
-          width: 380,
-          height: 600,
+          width: "100%",
+          height: "100%",
           background: theme.bg,
-          borderRadius: 16,
-          boxShadow: "0 0 0 1px rgba(124,58,237,0.2), 0 32px 80px rgba(0,0,0,0.6), 0 0 60px rgba(124,58,237,0.08)",
           transition: "background 0.35s",
         }}
       >
@@ -265,7 +266,7 @@ function handleQuickAction(label: string) {
           }}
         />
 
-        <div className="relative flex flex-col flex-1 overflow-hidden" style={{ zIndex: 1 }}>
+        <div className="relative flex flex-col flex-1 min-h-0 overflow-hidden" style={{ zIndex: 1 }}>
           {activeTab === "home" && (
             <HomeTab
               messages={messages}
@@ -276,7 +277,7 @@ function handleQuickAction(label: string) {
               setInputValue={setInputValue}
               onSend={handleSend}
               onQuickAction={handleQuickAction}
-              messagesEndRef={messagesEndRef}
+              messagesContainerRef={messagesContainerRef}
               inputRef={inputRef}
               theme={theme}
               videoUrl={videoUrl}
@@ -309,7 +310,7 @@ function handleQuickAction(label: string) {
 /* ── Home Tab ── */
 function HomeTab({
   messages, setMessages, isTyping, loadVideo, inputValue, setInputValue, onSend, onQuickAction,
-  messagesEndRef, inputRef, theme, videoUrl, setVideoUrl, videoLoaded, setVideoLoaded, backendOnline,
+  messagesContainerRef, inputRef, theme, videoUrl, setVideoUrl, videoLoaded, setVideoLoaded, backendOnline,
 }: {
   messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -318,7 +319,7 @@ function HomeTab({
   setInputValue: (v: string) => void;
   onSend: (text?: string) => void;
   onQuickAction: (label: string) => void;
-  messagesEndRef: React.RefObject<HTMLDivElement>;
+  messagesContainerRef: React.RefObject<HTMLDivElement>;
   loadVideo: (url: string) => Promise<void>;
   inputRef: React.RefObject<HTMLInputElement>;
   theme: Theme;
@@ -377,7 +378,7 @@ function HomeTab({
   const headerBg = theme.dark ? "rgba(15,23,42,0.95)" : "rgba(241,245,249,0.95)";
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
       <header
         className="flex-shrink-0 px-4 pt-4 pb-3"
         style={{ borderBottom: `1px solid ${headerBorder}`, background: headerBg, backdropFilter: "blur(12px)", transition: "background 0.35s" }}
@@ -520,12 +521,11 @@ function HomeTab({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-2 space-y-3" style={{ scrollbarWidth: "none" }}>
+      <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-2 space-y-3" style={{ scrollbarWidth: "none" }}>
         {messages.map((msg) => (
           <ChatMessage key={msg.id} message={msg} theme={theme} />
         ))}
         {isTyping && <TypingIndicator />}
-        <div ref={messagesEndRef} />
       </div>
 
       <div
@@ -766,7 +766,7 @@ function SettingsTab({
   const langs = ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Chinese"];
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
       <header className="flex-shrink-0 px-4 pt-4 pb-3" style={{ borderBottom: `1px solid ${theme.borderColor}` }}>
         <h2 style={{ fontSize: 18, fontWeight: 700, color: theme.textPrimary, transition: "color 0.35s" }}>Settings</h2>
         <p style={{ fontSize: 12, color: theme.textMuted, marginTop: 2, transition: "color 0.35s" }}>Configure TubeChat AI</p>

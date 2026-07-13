@@ -78,6 +78,21 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* Required for Chrome extension side panel — without this the whole
+   page can scroll instead of just the internal chat container. */
+html, body {
+  width: 100%;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+#root {
+  width: 100%;
+  height: 100%;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
