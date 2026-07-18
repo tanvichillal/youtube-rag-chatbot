@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { PROMPTS } from "../lib/prompts";
 
+// Change this to your deployed backend URL before publishing the extension.
+// Keep 127.0.0.1 for local development.
+const API_BASE_URL = "http://127.0.0.1:8000";
+
 import {
   Home,
   Settings,
@@ -105,7 +109,7 @@ export default function App() {
 
     async function checkBackend() {
       try {
-        const res = await fetch("http://127.0.0.1:8000/");
+        const res = await fetch(`${API_BASE_URL}/`);
         if (!cancelled) setBackendOnline(res.ok);
       } catch {
         if (!cancelled) setBackendOnline(false);
@@ -132,7 +136,7 @@ export default function App() {
   async function loadVideo(url: string) {
   try {
      console.log("Loading video...");
-    const response = await fetch("http://127.0.0.1:8000/load_video", {
+    const response = await fetch(`${API_BASE_URL}/load_video`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -192,7 +196,7 @@ function handleQuickAction(label: string) {
     setIsTyping(true);
     try {
 
-    const response = await fetch("http://127.0.0.1:8000/ask", {
+    const response = await fetch(`${API_BASE_URL}/ask`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
